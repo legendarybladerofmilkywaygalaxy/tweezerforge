@@ -1,0 +1,248 @@
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.25cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+\usepackage{microtype}
+\setlist[itemize]{leftmargin=*, itemsep=2pt, topsep=3pt}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+\title{SLM Computational Holography for Optical Tweezer and Bottle-Beam Traps\\
+\large Technical Thesis-Style Project Report}
+\author{Sriram Mudunuri}
+\date{June 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report summarizes a research-software project on computer-generated holography with a phase-only spatial light modulator (SLM). The project develops algorithms and analysis code for generating optical tweezer arrays and dark-center bottle beams, with emphasis on neutral-atom quantum computing workflows. The work combines Fourier optics, Gerchberg-Saxton and weighted Gerchberg-Saxton phase retrieval, PyTorch-friendly tensor computation, camera-in-the-loop feedback, Gaussian and bottle-beam fitting, interleaved trap layouts, surface-code-inspired geometry generation, and Zernike-space aberration correction. The cleaned public package separates hardware-free simulation from optional SLM/camera control so that the core methods can be tested and extended without lab hardware.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Motivation}
+
+Neutral-atom systems require configurable optical traps with high spatial precision and high site-to-site uniformity. A phase-only SLM is attractive because a single programmable device can produce many far-field trap geometries: bright optical tweezers, dark-center bottle beams, mixed bright/dark layouts, and reconfigurable patterns for data and ancilla registers.
+
+The scientific problem is naturally interdisciplinary. The optics sets the forward model, numerical algorithms solve the inverse phase-retrieval problem, camera images close the loop with the real apparatus, and image-analysis metrics decide whether a trap array is actually usable. This project was built around that complete loop rather than around isolated plots.
+
+\section{Experimental and software system}
+
+The experimental concept uses a 1064 nm laser incident on a phase-only SLM. A Fourier lens maps the near-field SLM plane to the far-field trap plane. A beam splitter sends part of the light to a feedback camera while the remaining path continues to the trapping region. The camera image is then used to fit trap metrics and update the hologram.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.74\textwidth]{figures/experimental_setup.jpg}
+    \caption{Laboratory SLM/camera setup used for feedback-driven holography experiments.}
+\end{figure}
+
+The cleaned software package is organized around portable modules:
+
+\begin{itemize}
+    \item \texttt{propagation.py}: centered FFT propagation and phase-to-field utilities;
+    \item \texttt{algorithms.py}: NumPy Gerchberg-Saxton and weighted GS reference implementation;
+    \item \texttt{torch\_algorithms.py}: optional PyTorch/GPU phase-retrieval path;
+    \item \texttt{targets.py}: optical tweezer and bottle-beam target amplitudes;
+    \item \texttt{metrics.py}: Gaussian and bottle-beam fitting with uniformity metrics;
+    \item \texttt{layouts.py}: interleaved and surface-code-inspired coordinate generators;
+    \item \texttt{zernike.py}, \texttt{calibration.py}: low-order aberration modes and optimization helpers;
+    \item \texttt{hardware.py}: lazy optional wrapper around SLM/camera control.
+\end{itemize}
+
+This separation matters because a reader can run simulations, tests, and examples on a laptop, while a lab user can attach the same logic to hardware-specific calibration files.
+
+\section{Optical forward model}
+
+Let the near-field electric field be
+\begin{equation}
+U_{\mathrm{nf}}(x,y)=A_{\mathrm{nf}}(x,y)e^{i\phi_{\mathrm{nf}}(x,y)}.
+\end{equation}
+
+A lens placed one focal length from the SLM approximately performs a Fourier transform:
+\begin{equation}
+U_{\mathrm{ff}}(x_2,y_2)= -\frac{ik}{2\pi f}\iint U_{\mathrm{nf}}(x_1,y_1)
+\exp\!\left[\frac{ik}{f}(x_1x_2+y_1y_2)\right]dx_1dy_1.
+\end{equation}
+
+Axial focus sweeps can be modeled by adding a quadratic phase term. In practice, the camera observes an affine-transformed and aberrated version of the far-field amplitude. Therefore the phase-retrieval problem is not just to match an ideal FFT target; it is to choose $\phi_{\mathrm{nf}}$ so that the measured camera amplitude matches the desired trap pattern after optical imperfections.
+
+\section{Phase retrieval algorithms}
+
+\subsection{Gerchberg-Saxton and weighted GS}
+
+Gerchberg-Saxton alternates between two constraints: enforce the known input amplitude in the near field, and enforce the target amplitude in the far field. Weighted GS modifies target weights using measured or simulated trap intensities. For a trap array, this converts a global phase-retrieval problem into an iterative site-level correction loop.
+
+The key software idea is to make this loop readable and replaceable. In simulation, the amplitude measurement is extracted from an FFT reconstruction. In an experiment, the same loop can replace that step with a camera image and fitted site intensities.
+
+\subsection{PyTorch-first implementation path}
+
+The original research workflow used PyTorch-style tensor computation for the SLM algorithms. The public package keeps a NumPy implementation for lightweight testing and adds a PyTorch module using \texttt{torch.fft}. This is useful for three reasons:
+
+\begin{itemize}
+    \item large SLM grids can move to GPU without rewriting the algorithm;
+    \item future cost functions can use automatic differentiation;
+    \item the same project can connect optics simulation with modern ML/optimization tooling.
+\end{itemize}
+
+This is not presented as a replacement for mature SLM-control packages. It is a compact implementation path for experiments where the researcher wants to modify the algorithm and inspect every step.
+
+\subsection{Gradient-style and camera-in-the-loop directions}
+
+The report source and notebooks also explore gradient-based phase retrieval for 2D and 3D targets. The cleaned package exposes the core design pattern: write a phase, propagate or measure, compute a scalar loss/metric, and update the phase or correction coefficients. This same pattern supports camera-in-the-loop neural or differentiable holography later.
+
+\section{Optical tweezer generation and metrics}
+
+A target tweezer array is represented as a set of desired trap centers. Each center is rendered as a finite-width Gaussian target rather than a single pixel, which is more numerically stable for simulation and fitting.
+
+\begin{figure}[h]
+    \centering
+    \begin{subfigure}[b]{0.28\textwidth}
+        \includegraphics[width=\linewidth]{figures/spots16.png}
+        \caption{4x4 array}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.64\textwidth}
+        \includegraphics[width=\linewidth]{figures/3d_fit_g_crop.png}
+        \caption{Single-site Gaussian fit}
+    \end{subfigure}
+    \caption{Optical tweezer generation and image fitting. The analysis extracts site-level metrics rather than only showing a visual reconstruction.}
+\end{figure}
+
+The fitting pipeline extracts height, $\sigma_x$, $\sigma_y$, center position, RMSE, and $R^2$ for every trap. Representative uniformity results from the project are shown in Table~\ref{tab:uniformity}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Metric & Representative uniformity \\
+\midrule
+Amplitude / height & 99.3\% \\
+Waist in x & 99.4\% \\
+Waist in y & 99.5\% \\
+Position in x & 99.95\% \\
+Position in y & 99.95\% \\
+\bottomrule
+\end{tabular}
+\caption{Representative site-to-site uniformity metrics extracted from tweezer images.}
+\label{tab:uniformity}
+\end{table}
+
+\begin{figure}[h]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \includegraphics[width=\linewidth]{figures/uniformity_plot.png}
+        \caption{Per-site metrics}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \includegraphics[width=\linewidth]{figures/uniformity_convergence.png}
+        \caption{Feedback convergence}
+    \end{subfigure}
+    \caption{Uniformity diagnostics for tweezer generation.}
+\end{figure}
+
+\section{Bottle beams}
+
+A bottle beam is a dark-center intensity structure surrounded by a bright barrier. Such beams are relevant to blue-detuned trapping and species-selective neutral-atom workflows. The project models radial bottle beams using
+\begin{equation}
+I(r)=B+Ar^4\exp(-r^2/w^2),
+\end{equation}
+which is simple enough to fit while still capturing the dark center and surrounding ring.
+
+\begin{figure}[h]
+    \centering
+    \begin{subfigure}[b]{0.32\textwidth}
+        \includegraphics[width=\linewidth]{figures/bb3d_crop.png}
+        \caption{3D profile}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.23\textwidth}
+        \includegraphics[width=\linewidth]{figures/bb_2d.png}
+        \caption{2D heat map}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.38\textwidth}
+        \includegraphics[width=\linewidth]{figures/bbline.png}
+        \caption{Line scan}
+    \end{subfigure}
+    \caption{Bottle-beam simulation and diagnostics.}
+\end{figure}
+
+A major reason to include bottle beams in the same project as bright tweezers is that mixed trap families are a natural requirement for more complex neutral-atom layouts.
+
+\section{3D visualization and axial diagnostics}
+
+Trap quality is three-dimensional. A good-looking XY pattern can still have undesirable axial structure. The project therefore includes axial visualizations and 3D surface-style plots for both tweezers and bottle beams.
+
+\begin{figure}[h]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \includegraphics[width=\linewidth]{figures/axial_imaging.png}
+        \caption{Axial imaging}
+    \end{subfigure}\hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \includegraphics[width=\linewidth]{figures/axial_imaging_g.png}
+        \caption{Gaussian reference}
+    \end{subfigure}
+    \caption{Axial slices show 3D propagation behavior and trap structure.}
+\end{figure}
+
+\section{Interleaved layouts and surface-code-inspired geometries}
+
+The repository includes coordinate generators for interleaved lattices and simple surface-code-inspired patches. These are not quantum-error-correction decoders. They are optical layout tools: a way to create data-like and ancilla-like trap families, then feed those coordinates into tweezer or bottle-beam target generation.
+
+This is useful because many neutral-atom architectures are not a single uniform tweezer grid. They involve multiple roles, offsets, and trap types. Putting the layout code next to the holography code makes it easier to iterate from a quantum-layout sketch to an optical target.
+
+\section{Zernike-space aberration correction}
+
+Real optical systems contain aberrations. Low-order Zernike polynomials provide a compact correction basis, including tilt, defocus, astigmatism, coma, and spherical-like modes. The project includes utilities to scan Zernike coefficients, fit parabolic optima to trap-quality metrics, and optionally run Bayesian optimization over a small multi-mode coefficient space.
+
+A practical loop is:
+
+\begin{enumerate}[leftmargin=*]
+    \item choose a base hologram and candidate Zernike correction;
+    \item write the corrected phase to the SLM;
+    \item capture the camera image;
+    \item fit trap centers, heights, waists, and residuals;
+    \item compute a scalar quality metric;
+    \item update the Zernike coefficients.
+\end{enumerate}
+
+The important engineering choice is that the optimizer treats the experiment as a black-box objective. This makes the same code usable for simulation, grid search, one-dimensional scans, and physical camera-in-the-loop calibration.
+
+\section{Relation to existing packages}
+
+Mature projects such as slmsuite, pySLM2, HoloGradPy, TorchOptics, Holotorch-style frameworks, and conjugate-gradient SLM codes provide broader or more specialized capabilities. This project is best viewed as a compact neutral-atom-focused implementation that combines several ideas in one readable repository: PyTorch-friendly GS/WGS, optical tweezer metrics, bottle beams, 3D diagnostics, interleaved layouts, and Zernike optimization.
+
+The goal is not to claim that every component is novel in isolation. The value is the integration of optics, optimization, image fitting, layout generation, and calibration into a workflow that can be studied and modified.
+
+\section{Engineering contribution}
+
+The project demonstrates a complete research-to-software translation:
+
+\begin{itemize}
+    \item a physically motivated forward model for SLM propagation;
+    \item phase-retrieval algorithms with simulation and feedback paths;
+    \item PyTorch-friendly implementation for scalable tensor computation;
+    \item quantitative image-analysis metrics rather than qualitative plots alone;
+    \item bottle-beam and interleaved-layout support;
+    \item Zernike aberration correction and Bayesian optimization hooks;
+    \item package organization with examples, tests, CLI, and documentation.
+\end{itemize}
+
+\section{Limitations and future work}
+
+The public package is not yet a turnkey lab-control stack. It does not include private calibration files, vendor drivers, raw camera datasets, or a hardware-specific configuration for another lab. Future work should add reproducible public camera-image datasets, benchmark the NumPy and PyTorch implementations on large SLM grids, document calibration-file formats, and expose a richer gradient-based optimization API.
+
+A second direction is learned camera-in-the-loop holography: train a differentiable model of the SLM/camera system and use it to predict phase masks or accelerate experimental optimization.
+
+\section{Conclusion}
+
+This project shows how to build software for a demanding physical system: formulate the optics, implement numerical optimization, close the loop with images, extract meaningful metrics, and package the result for reuse. It is relevant to SLM computational holography, neutral-atom quantum computing, scientific computing, image-based feedback control, and GPU-oriented numerical software.
+
+\end{document}

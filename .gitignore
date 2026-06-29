@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.env
+.venv/
+dist/
+build/
+
+# Data / generated outputs
+outputs/
+figures/raw/
+data/raw/
+*.npy
+*.pkl
+*.h5
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# LaTeX auxiliaries
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.toc
+*.synctex.gz

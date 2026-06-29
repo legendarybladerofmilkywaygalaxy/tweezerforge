@@ -1,0 +1,393 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[onehalfspacing]{setspace}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\sisetup{locale=US, per-mode=symbol}
+
+\usepackage{graphicx} % safe to keep even if you don't use figures
+\usepackage{placeins} % \FloatBarrier
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{csquotes}
+\usepackage[
+  natbib,
+  style=numeric-comp,
+  sorting=none,
+  doi=false
+]{biblatex}
+\addbibresource{MyBibliography.bib}
+
+\title{SLM Report}
+\author{Sriram Mudunuri\and Jenny Yan}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\section*{Abstract}
+\textit{This report contains the ways to generate optical tweezers and bottle beams and how to run the code}
+
+\clearpage
+
+\tableofcontents
+\thispagestyle{empty}
+\clearpage
+
+\pagenumbering{arabic}
+
+% \section{Introduction}
+% Neutral atoms offer a promising future for quantum computing because of their long coherence times and scalability. One of the main challenges they face is performing high-fidelity mid-circuit measurements without disturbing the rest of the quantum register. A recent proposal \cite{fast_readout} suggests using two species of atoms, rubidium (Rb) and caesium (Cs), to solve this. The idea is to use one species as the main qubit register and the other as ancilla qubits, which can be measured mid-circuit for feedback or error correction without affecting the computational qubits.\\
+
+% To actually implement this, we need to trap both species in the same region of space and be able to manipulate them individually. Different atoms have different polarisabilities at a given wavelength, meaning they experience different optical dipole forces. A trap that confines one species might repel the other, or trap them with very different strengths. To get around this, a combination of bright and dark traps are used. Bright traps (from red-detuned light) attract atoms to high-intensity regions, while dark traps (from blue-detuned light) repel them from high-intensity regions.
+
+% To create and control these light fields, we use Spatial Light Modulators (SLMs), which allow us to program arbitrary phase patterns onto a laser beam. By calculating and uploading the right phase map, we can sculpt the beam into any intensity pattern we want, including arrays of bright and dark traps. SLMs are especially useful because they’re fully reconfigurable because we can test and generate many trap patterns without physically changing the optics. This makes them ideal for dual-species neutral atom experiments. While bright traps using SLMs have been widely demonstrated \cite{Wulff:06}, generating and combining dark traps within the same programmable system remains relatively unexplored, and is the main focus of this work.\\
+% \newpage
+
+% \section{Experimental Setup}
+
+% The experimental setup consists of a Spatial Light Modulator (SLM), Beam expander, Camera, Beam Splitter. The SLM is programmed with a phase map that is computed based on the desired trap intensity pattern, assuming ideal optics. However, in practice, environmental disturbances, optical misalignment, and imperfections in the SLM introduce aberrations that distort the resulting intensity distribution. These effects are mitigated through a feedback error correction loop that re-adjusts the phase map until the measured intensity closely matches the desired distribution.\\
+
+% In our experiments, we assess trap performance by measuring its uniformity. Ensuring each site has the same trapping depth is crucial for consistent qubit control. We quantify uniformity from trap images by extracting the peak intensity, beam waist (in both x and y), and center position for every site, and then evaluating the variation across the array.
+
+
+
+% \subsection{\label{sec:slmsetup} SLM Setup}
+% \begin{figure}[htbp] 
+%     \centering
+%     \includegraphics[width=0.5\textwidth]{figures/experimental_setup.jpg}
+%         \caption{Experimental setup in the lab}
+% \end{figure}  
+% \label{fig:slm_exp}
+% A phase only Spatial Light Modulator has the ability to arbitrarily control the phase of the reflected light. In the setup shown in Fig.~\ref{fig:slm_exp} a collimated gaussian beam (laser of wavelength 1064nm) is incident on a SLM, This area of SLM is referred as near field. The reflected light is passed through a lens which is one focal length away from the SLM. An image forms at the other focus (also referred to as far-field). The farfield light is split using a beam splitter and passed to the camera for imaging and the other split is passed to the Trapping area. A 4f lens setup is used to refocus the farfield image to the camera. By controlling the phase of the SLM we can control the distribution of light at the far-field a process called as Computer Generated Holography.
+
+% \begin{figure}[htbp]
+%     \centering
+%     \begin{tikzpicture}[node distance=1cm and 1cm, every node/.style={font=\sffamily, minimum width=1.8cm}, scale=0.65, transform shape]
+%         % Top row
+%         \node (laser) [draw] {Laser};
+%         \node (expander) [draw, right =of laser] {Beam Expander};
+%         \node (slm) [draw, right=of expander] {SLM};
+%         \node (lens) [draw, right=of slm] {Fourier Lens};
+%         \node (splitter) [draw, below =of lens] {Beam Splitter};
+%         \node (camera) [draw, right=of splitter] {Trapping Site};
+%         \node (feedback) [draw, below=of splitter] {Feedback Camera};
+
+%         % Connections
+%         \draw[->] (laser) -- (expander);
+%         \draw[->] (expander) -- (slm);
+%         \draw[->] (slm) -- (lens);
+%         \draw[->] (lens) -- (splitter);
+%         \draw[->] (splitter) -- (camera);
+%         \draw[->] (splitter) -- (feedback);
+%     \end{tikzpicture}
+%     \caption{Block diagram of the SLM optical setup. The feedback camera receives a portion of the beam after the splitter and the other part goes to the far-field.}
+%     \label{fig:slm_block}
+% \end{figure}
+
+% \section{Background and Theory}
+
+% \subsubsection{Fourier Transforming property of lens}
+% According to Fresnel Diffraction the lens does a fourier transform of the complex amplitude at front focal plane ($U_{nf}$) to back focal plane ($U_{ff}$).
+% \begin{equation}
+% U_{ff}(x_{2},y_{2})
+% = -\frac{ik}{f}\,\mathcal{F}\!\left\{U_{nf}(x_{1},y_{1})\right\}
+% = -\frac{ik}{2\pi f}\iint U_{nf}(x_{1},y_{1})
+% \,e^{\tfrac{ik}{f}(x_{1}x_{2}+y_{1}y_{2})}\,dx_{1}\,dy_{1}.
+% \label{eq:2dprop}
+% \end{equation}
+
+% \noindent where $U(x,y) = A(x,y) e^{i \phi(x,y)}$.
+
+
+% The integral in Equation (1) can be generalized to account for focus control along the axial ($z$) direction by incorporating a quadratic lens phase term at the input:
+
+% \begin{equation}
+% U_{ff}(x_2,y_2;z_2)
+% = -\frac{ik}{2\pi f}\iint A_{nf}(x_1,y_1)\,
+% e^{i\phi_{nf}(x_1,y_1)}
+% e^{\tfrac{ik z_2}{2f^2}(x_1^2+y_1^2)}
+% e^{\tfrac{ik}{f}(x_1 x_2+y_1 y_2)}
+% \,dx_1\,dy_1 .
+% \label{eq:3dprop}
+% \end{equation}
+
+
+
+
+% In practice, we work with a discretized version of this propagation, given by:
+
+% \begin{equation}
+% U_{ff}[m,n]
+% =\sum_{i,j} A_{nf}[i,j]\,
+% e^{i\phi_{nf}[i,j]}
+% e^{\tfrac{ik}{2f_l}(x_i^2+y_j^2)}
+% e^{\tfrac{ik z_2}{2f^2}(x_i x_m+y_j y_n)}
+% \,\Delta x\,\Delta y .
+% \label{eq:discrete_prop}
+% \end{equation}
+
+
+% \noindent where $(i, j)$ and $(m, n)$ index the discrete spatial coordinates at the input and output planes respectively, and $\Delta x$, $\Delta y$ are the spatial sampling intervals.
+
+
+
+% \subsubsection{Affine Transformation}
+% The camera captures a scaled version of the farfield image depending on the 4f lens setup between the farfield and the camera. Depending on the alignment, there could be a rotation too. So the amplitudes between Camera and Far Field can be related by a affine transformation.
+
+% \begin{equation}
+% \begin{aligned}
+% A_{cam}(x_3, y_3) &= A_{ff}(x_2, y_2) \\
+% \text{where} \quad
+% \begin{bmatrix}
+% x_3 \\
+% y_3
+% \end{bmatrix}
+% &=
+% \mathbf{M}
+% \begin{bmatrix}
+% x_2 \\
+% y_2
+% \end{bmatrix}
+% + \mathbf{t}
+% \end{aligned}
+% \end{equation}
+
+% \subsubsection{Code}
+% We used the fast fourier transform implemented in scipy and pytorch. For the affine transformation we used the slmsuite's fourier calibration method. 
+
+% \section{Phase Retrieval Methods}
+% The phase retrieval problem deals with estimating the nearfield phase which creates the desired hologram. Here the farfield phase is a degree of freedom we have.
+
+% Given a target amplitude \( A_{\text{target}}(x_3, y_3) \), the \textbf{phase retrieval problem} is:
+
+% \[
+% \boxed{
+% \begin{aligned}
+% \text{Find } \phi_{nf}(x_1, y_1) \text{ such that} \quad
+% A_{\text{cam}}(x_3, y_3) &\approx A_{\text{target}}(x_3, y_3), \\
+% \text{given } A_{nf}(x_1, y_1) \text{ and subject to} \quad &\text{Eqs. (1) and (2)}.
+% \end{aligned}
+% }
+% \]
+
+
+% The Algorithms to solve for $\phi_{nf}$ can be characterised to three types. We discuss each of these in detail.
+
+% \subsection{Iterative Fourier Transform Algorithms}\label{subsec:ifta}
+
+% Gerchberg \& Saxton \cite{gerchberg1972practical} came up with an iterative fourier transform algorithm (GS) to solve the phase retrieval problem and proved its convergence.
+% A general IFTA looks like 
+
+
+% \begin{algorithm}
+% \caption{IFTA}
+% \begin{algorithmic}[1]
+% \Require Known input amplitude $A_{\text{input}}$, target output amplitude $A_{\text{target}}$, number of iterations $T$
+% \Ensure Estimated input phase $\phi_{nf}$
+
+% \State Initialize $\phi^{(0)}$ randomly
+% \For{$t = 1$ to $T$}
+%     \State $U_{nf}^{(t)} \gets A_{\text{input}} \cdot e^{i\phi^{(t-1)}}$
+%     \State $U_{ff}^{(t)} \gets \mathcal{F}[U_{nf}^{(t)}]$
+%     \State $U_{ff}^{(t)} \gets A_{\text{target}} \cdot \frac{U_{ff}^{(t)}}{|U_{ff}^{(t)}|}$
+%     \State $U_{nf}^{(t)} \gets \mathcal{F}^{-1}[U_{ff}^{(t)}]$
+%     \State $U_{nf}^{(t)} \gets A_{\text{input}} \cdot \frac{U_{nf}^{(t)}}{|U_{nf}^{(t)}|}$
+%     \State $\phi^{(t)} \gets \arg\left(U_{nf}^{(t)}\right)$
+% \EndFor
+% \State \Return $\phi_{nf} \gets \phi^{(T)}$
+% \end{algorithmic}
+% \end{algorithm}
+
+% $A_{input}$ is assumed to be uniform in Simulation.For tweezer arrays Line 4 in the algorithm becomes as shown in \cite{Wulff:06}:
+
+% \begin{equation}
+% \ U_{ff}^{(t)} = \arg\left( \sum_m \frac{w_m^t U_{nf}^t[m]}{|U_{nf}^t[m]|} \right)
+% \label{eq:spot_array_phase}
+% \end{equation}
+% where m denotes the tweezer index.
+% The weights $w_m^t$ are 1 for GS Algorithm. The tweezer arrays created using this suffers from lack of uniformity. \cite{DiLeonardo:07} improved the uniformity by modifying the target weights based on camera feedback \( w_m^{(t)} = w_m^{(t-1)} \cdot \frac{\langle |A_{\text{cam}}^{(t-1)}[m]| \rangle}{|A_{\text{cam}}^{(t-1)}[m]|} \) knows as Weighted GS Algorithm . This algorithm optimizes both weights and phases at the same time, \cite{Kim:19} further showed that fixing the phases for tweezers after reaching sufficient iterations gives better results in experiments.
+
+% One more issue the tweezers face is shape inhomogeneity.\cite{Chew_2024} solved this issue using a technique of optical apodisation where they modify $w_m^{(t)}(x_1, y_1) = a_m \exp\left( 
+% - \frac{x_1^2}{X_m^2} 
+% - \frac{y_1^2}{Y_m^2} 
+% \right)$ and optimize for $X_m$ and $Y_m$ and achieved the most homogeneous spots till date. Other approaches for tweezers include \cite{exactsolutions} with exact solutions for specific geometries and MRAF algorithm \cite{Pasienski:08} which seperates the farfield into two regions signal and noise and exploits the phase degree of freedom in noise region to get smooth holograms.\cite{DiLeonardo:07} discusses various other aprroaches like Random Superpostion (RS),S etc. which lacks at either uniformity or efficiency.
+
+% \subsubsection{Code}
+% The slmsuite has implemented for gerchberg saxton (gs) and weighted gerchberg saxton (wgs) algorithms in scipy. We implemented a faster version of these in pytorch for tweezers. We also implemented the optical apodisation \cite{Chew_2024}  to correct for uniformities. These can be found in src/algos/gs\_spots,ultraprecise\_spots.
+
+% \subsubsection{Generating a uniform array of tweezers}
+
+% We used the GS algorithm for 50 iterations to create a set of tweezers shown in Fig.~\ref{fig:tweezers}. The target Amplitude $A_{target}$ for the algorithm is a superposition of delta functions at the coordinates of the spots and the input amplitude $A_{nf}$ is assumed to be uniform. This works because the input amplitude is a gaussian beam and its farfield amplitude is a diffraction limited gaussian spot. As per Fourier Convolution theorem. The far field delta functions convolve with the gaussian spot thus creating the array of tweezers.\\
+
+% \begin{figure}[htbp]
+%     \centering
+
+%     \begin{subfigure}[b]{0.28\textwidth}
+%         \centering
+%         \includegraphics[width=\linewidth]{figures/spots16.png}
+%         \caption{Tweezer array}
+%         \label{fig:tweezers_array}
+%     \end{subfigure}
+%     \hfill
+%     \begin{subfigure}[b]{0.64\textwidth}
+%         \centering
+%         \includegraphics[width=\linewidth]{figures/3d_fit_g_crop.png}
+%         \caption{2D fit of a single tweezer}
+%         \label{fig:tweezers_fit}
+%     \end{subfigure}
+
+%     \caption{Optical tweezers generated using an SLM.}
+%     \label{fig:tweezers}
+% \end{figure}
+
+
+
+
+% We improved the Amplitude and waist uniformity of tweezers using the iterative method as in \cite{Chew_2024} and discussed in subsection \ref{subsec:ifta}. For correcting uniformity of X,Y positions we added Zernike polynomials \(Z_{1}^{1}\), \(Z_{1}^{-1}\) iteratively at a spot level. The results and convergence of this method are shown in Fig.~\ref{fig:TU}.The uniformity is calculated by finding the mean difference between the uniformity parameters over each site of the grid. We calculated uniformity of intensity using \
+% \begin{equation}
+%     \mathcal{U} \;=\; \frac{I_{\mathrm{max}} \;-\; I_{\mathrm{min}}}{I_{\mathrm{max}} \;+\; I_{\mathrm{min}}}
+% \end{equation}
+% We found Amplitude uniformity of 99.3\%, height uniformity of Waist in X : 99.4\% , Waist in Y : 99.5\%, X position : 99.95\% and Y position : 99.95\%
+
+
+
+
+% \begin{figure}[h]
+%     \centering
+%     \begin{subfigure}[b]{0.5\textwidth}
+%         \includegraphics[width=\linewidth]{figures/uniformity_plot.png}
+%         \caption{Metrics across tweezers}
+%     \end{subfigure}
+%     \begin{subfigure}[b]{0.4\textwidth}
+%         \includegraphics[width=\linewidth]{figures/uniformity_convergence.png}
+%         \caption{Convergence of variances over iterations}
+%     \end{subfigure}
+%     \caption{Uniformity of Tweezers. }
+%     \label{fig:TU}
+% \end{figure}
+
+
+% \subsection{Gradient Based}
+
+% Gradient descent methods solve the phase retrieval problem by iteratively updating the near-field phase $\phi_{nf}(x,y)$ to minimize a cost function, typically defined as the difference between the desired target amplitude $A_{target}(x,y)$ and the generated amplitude $A_{cam}(x,y)$. Specifically, the phase update follows the gradient of a cost function $C(\phi)$ as:
+% \begin{equation}
+% \phi_{nf}^{t+1}(x,y) = \phi_{nf}^{t}(x,y) - \eta \frac{\partial C(\phi)}{\partial \phi_{nf}(x,y)},
+% \end{equation}
+% where $\eta$ is the step size. Chandra et al. \cite{chandra2017phasepackphaseretrievallibrary} developed PhasePack, which offers various gradient-based algorithms such as Wirtinger Flow and gradient descent, efficiently handling practical phase retrieval tasks with various initialization methods.
+
+% Non-convex optimization has been further explored by Sui et al. \cite{sui2024non} and Zhang et al. \cite{Zhang:17}, who utilized specifically designed cost functions and iterative optimization schemes to significantly enhance hologram fidelity for complex 3D intensity patterns. In addition, conjugate gradient methods introduced by Harte et al. \cite{Harte:14} optimize holograms by updating the phase as:
+% \begin{equation}
+% \phi_{nf}^{t+1}(x,y) = \phi_{nf}^{t}(x,y) + \alpha_t d_t(x,y),
+% \end{equation}
+% where $d_t(x,y)$ is a conjugate direction derived from gradients in previous iterations, and $\alpha_t$ is the optimal step size determined by line search. These approaches are shown to provide precise control over optical tweezers in simulations.
+
+% \subsubsection{Code}
+% We implemented gradient based methods for both 2D and 3D phase retrieval in pytorch at src/gradient.py . We used the torchmin package for the minimizers for optimization which support various minimizers like conjugate gradient, lbfgs etc. The class SLMphaseRetrievalCG is modular; we implemented support for padding the input SLM which can create the output holograms at a finer resolution than default in simulation. This is especially useful for diffraction limited bottle beams
+
+% \subsection{Neural Holography}
+
+% According to equation~\eqref{eq:2dprop}, the amplitude of the far‑field can be written as a function of the SLM phase, 
+% \[
+% A_{ff} = f(\phi_{nf})\,.
+% \]
+% Ideally, \(f\) is the modulus of a linear DFT of the complex exponential of the input phase. In the presence of aberrations, the relationship becomes more complicated, but one can model \(f\) as a parameterized neural network. Training this network on \(\{\phi_{nf}, A_{cam}\}\) pairs collected from the SLM and camera, we obtain an approximate differentiable model \(\hat{f}\) of the SLM setup. We can then apply the previously discussed gradient methods to find the SLM phase for any desired target hologram. \cite{Peng2020NeuralHolography} demonstrated how to train such a model (Holonet) with camera feedback using the CITL method and obtained promising results. \cite{Yeom:25} proposed a similar CITL approach for training a CNN model, treating \(A_{ff}\) as the parameters to optimize instead of \(\phi_{nf}\).
+
+% An alternative is to train a model that learns a function \(\hat{g}\) which predicts \(\phi_{nf}\) given \(A_{\text{target}}\), i.e.\ \(\hat{g}\) approximates
+% \[
+% \phi_{nf} = g\bigl(A_{\text{target}}\bigr)\,.
+% \]
+% \cite{ciarlo2024deeplearningopticaltweezers} demonstrated this using GANs to create optical tweezers. The advantage of this approach over Holonet is that it does not rely on any iterative or optimization algorithm, allowing optical tweezers to be created or aligned much faster—potentially enabling faster qubit gates and measurements.
+
+% Other uses of deep learning in CGH include neural‑network‑based tweezer controllers \cite{app12199655}. \cite{MADSEN2022127590} provides a comprehensive review of integrating deep learning into tweezer design, control, calibration, and trapping.
+
+% \newpage
+
+\section{Bottle Beams}
+
+A bottle beam, also known as a blue-detuned optical trap, has a dark center surrounded by a bright region (Fig.~\ref{fig:Bottlebeams}) and can be used to trap atoms. Multiple types of bottle beams include Gaussian-interference and vortex beams. Gaussian-interference bottle beams are described in \cite{zhang2012bottlebeam}. In this approach, two Gaussian beams of different waists interfere destructively to create a dark region at the center, as shown below.
+
+
+\begin{equation}
+A_{ff}(x, y) = A_1 \exp\left(-\frac{x^2 + y^2}{w_1^2}\right) - A_2 \exp\left(-\frac{x^2 + y^2}{w_2^2}\right)
+\end{equation}
+
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/bb3d_crop.png}
+        \caption{3D intensity}
+        \label{fig:bb_3d}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.20\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/bb_2d.png}
+        \caption{2D heat map}
+        \label{fig:bb_2d}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.40\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/bbline.png}
+        \caption{Line profile}
+        \label{fig:bb_line}
+    \end{subfigure}
+
+    \caption{Simulated bottle-beam intensity visualizations.}
+    \label{fig:Bottlebeams}
+\end{figure}
+
+
+
+
+\subsection{Generating Bottle Beams: Survey}
+
+The most common way to generate a bottle beam is to imprint a $0$–$\pi$ phase mask \cite{Xu:10}, which applies a $\pi$ phase shift to part of the incident laser beam, thus creating two Gaussian beams that destructively interfere. Xiao et al.\ \cite{Xiao_2021} proposed a gradient-descent method to optimize a bottle beam using a metasurface. They introduced a figure of merit
+\[
+\eta = \frac{I_{\text{escape}} - I_0}{P \cdot 10^{-9}\,\mathrm{m}^2},
+\]
+where $I_{\text{escape}}$ is the lowest peak intensity among all directions, $I_0$ is the intensity at the trap center, and $P$ is the incident power.
+
+Abacousnac et al.\ \cite{Abacousnac_2022} used the Zernike phase-contrast principle to create a bottle beam by making a phase-only Zernike approximation to the complex hologram. Zhang et al.\ \cite{Zhang2014} demonstrated phase engineering to generate self-bending acoustic bottle beams using sound waves instead of light. Konzett et al.\ \cite{konzett2021bottlebeams} axially shifted two optical tweezers and interfered them using random mask encoding on an SLM \cite{Davis:94} to produce a bottle beam. Pérez et al.\ \cite{Perez:24} used two SLMs to improve the uniformity of a vector bottle beam and compared various generation methods in Fig.\ 3 of their article.
+
+
+
+
+\section{Results}
+Present final numbers with uncertainties, and the most important plots/tables.
+
+\section{Uncertainty / Error Analysis}
+State dominant error sources and how you propagated the uncertainty (brief but explicit).
+
+\section{Discussion}
+Interpretation: does it match theory? explain discrepancies, limitations, systematic errors.
+
+\section{Conclusion}
+One short paragraph: final result(s) + takeaway.
+
+\input{Appendix}
+
+\printbibliography
+
+\section*{Statement of Originality}
+I certify that this report was written independently and that all sources are properly cited.
+
+\end{document}
